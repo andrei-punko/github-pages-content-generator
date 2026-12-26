@@ -7,8 +7,11 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class GithubPagesContentGeneratorTest {
 
@@ -83,31 +86,48 @@ public class GithubPagesContentGeneratorTest {
     }
 
     @Test
-    public void generateIntoFile() throws IOException {
+    public void generateIntoFile(@TempDir Path tempDir) throws IOException {
         final String INPUT_FILE_NAME = TEST_RESOURCES_PATH + "input.txt";
         final String TEMPLATE_FILE_NAME = TEST_RESOURCES_PATH + "template.html";
-        final String OUTPUT_FILE_NAME = "./target/output.html";
+        Path output = tempDir.resolve("output.html");
 
-        generator.generate(INPUT_FILE_NAME, TEMPLATE_FILE_NAME, OUTPUT_FILE_NAME);
+        String content = generator.generate(INPUT_FILE_NAME, TEMPLATE_FILE_NAME, output.toString());
 
-        String EXPECTED_OUTPUT_FILE_NAME = TEST_RESOURCES_PATH + "expected-output.html";
-        checkGeneratedFileContent(OUTPUT_FILE_NAME, EXPECTED_OUTPUT_FILE_NAME);
+        assertThat(content).isEqualTo(Files.readString(output));
+        assertThat(output).content().isEqualTo(Files.readString(Path.of(TEST_RESOURCES_PATH + "expected-output.html")));
     }
 
-    private void checkGeneratedFileContent(String generatedFileName, String expectedFileName) throws IOException {
-        Path generatedFilePath = Path.of(generatedFileName);
-        String[] generatedFileLines = Files.readString(generatedFilePath).split("\n");
+    @Test
+    public void generate_duplicateTitlesGetDistinctAnchorsAndStateDoesNotLeakBetweenRuns(@TempDir Path tempDir) throws IOException {
+        Path repeatedTitlesInput = tempDir.resolve("repeated.txt");
+        Files.writeString(repeatedTitlesInput, String.join("\n",
+                "* Повторяющийся заголовок",
+                "первый",
+                "",
+                "* Повторяющийся заголовок",
+                "второй"));
 
-        Path expectedFilePath = Path.of(expectedFileName);
-        String[] expectedFileLines = Files.readString(expectedFilePath).split("\n");
+        String firstHtml = generator.generate(repeatedTitlesInput.toString(), TEST_RESOURCES_PATH + "template.html");
+        List<String> anchors = Pattern.compile("id=\"(q[^\"]+)\"").matcher(firstHtml).results()
+                .map(match -> match.group(1))
+                .toList();
 
-        System.out.println("Expected lines: " + expectedFileLines.length + "\n" +
-                "Generated lines: " + generatedFileLines.length);
+        assertThat(anchors).hasSize(2).doesNotHaveDuplicates();
 
-        for (int i = 0; i < generatedFileLines.length; i++) {
-            assertThat(generatedFileLines[i])
-                    .as("Wrong file content for file " + generatedFilePath)
-                    .isEqualTo(expectedFileLines[i]);
-        }
+        Path plainInput = tempDir.resolve("plain.txt");
+        Files.writeString(plainInput, "простой текст");
+        String secondHtml = generator.generate(plainInput.toString(), TEST_RESOURCES_PATH + "template.html");
+
+        assertThat(secondHtml).contains("<p style=\"text-align:justify\" tags=\"EMPTY\">\nПростой текст<br/>");
+    }
+
+    @Test
+    public void generate_unclosedCodeBlockThrowsClearException(@TempDir Path tempDir) throws IOException {
+        Path input = tempDir.resolve("unclosed.txt");
+        Files.writeString(input, "```\nкод без закрывающей границы");
+
+        assertThatThrownBy(() -> generator.generate(input.toString(), TEST_RESOURCES_PATH + "template.html"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Ending '```' was not found!");
     }
 }

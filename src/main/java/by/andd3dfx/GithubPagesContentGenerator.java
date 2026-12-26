@@ -30,6 +30,10 @@ public class GithubPagesContentGenerator {
     private static final Pattern INLINE_BOLD = Pattern.compile("\\*\\*([^*]+)\\*\\*");
 
     public String generate(String inputFileName, String templateFileName) throws IOException {
+        headerToAmountMap.clear();
+        currentTags = "EMPTY";
+        linkCounter = 0;
+
         String title = "";
         StringBuilder outputBuffer = new StringBuilder();
         try (
