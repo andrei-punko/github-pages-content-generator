@@ -79,7 +79,9 @@ public class GithubPagesContentGenerator {
                     continue;
                 }
 
-                if (line.startsWith("[")) {
+                if (line.startsWith("\\[")) {
+                    line = line.substring(1);
+                } else if (line.startsWith("[") && line.endsWith("]")) {
                     currentTags = line.substring(1, line.length() - 1);
                     continue;
                 }

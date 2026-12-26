@@ -2,6 +2,7 @@ package by.andd3dfx;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,6 +19,30 @@ public class GithubPagesContentGeneratorTest {
     @BeforeEach
     public void setUp() {
         generator = new GithubPagesContentGenerator();
+    }
+
+    @Test
+    public void generate_escapedBracketIsRenderedAsTextWithoutChangingTags(@TempDir Path tempDir) throws IOException {
+        Path input = tempDir.resolve("input.txt");
+        Files.writeString(input, String.join("\n",
+                "[смирение]",
+                "Первый абзац",
+                "",
+                "\\[Пояснение в квадратных скобках]",
+                "Второй абзац",
+                "",
+                "[другой-тег]",
+                "Третий абзац",
+                "[незакрытая скобка"));
+
+        String html = generator.generate(input.toString(), TEST_RESOURCES_PATH + "template.html");
+
+        assertThat(html).contains(
+                "<p style=\"text-align:justify\" tags=\"смирение\">\nПервый абзац<br/>\n</p>",
+                "<p style=\"text-align:justify\" tags=\"смирение\">\n" +
+                        "[Пояснение в квадратных скобках]<br/>\nВторой абзац<br/>\n</p>",
+                "<p style=\"text-align:justify\" tags=\"другой-тег\">\nТретий абзац<br/>\n" +
+                        "[незакрытая скобка<br/>\n</p>");
     }
 
     @Test

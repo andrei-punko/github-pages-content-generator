@@ -17,6 +17,11 @@ Build generator jar:
 
 Prepare input text file and html template
 
+Input syntax notes:
+
+- A line like `[tag1,tag2]` sets tags for the following paragraphs.
+- To output literal text starting with `[`, escape the opening bracket as `\[...`. An unclosed `[...` line is treated as regular text.
+
 Use prepared jar to generate output html:
 
     java -jar github-pages-content-generator.jar inputFileName templateFileName htmlOutputFileName
