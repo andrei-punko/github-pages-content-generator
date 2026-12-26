@@ -127,8 +127,11 @@ public class GithubPagesContentGenerator {
     private void processTitleBlock(String line, StringBuilder pBuffer, StringBuilder outputBuffer) {
         dumpBufferIntoOutputFile(pBuffer, outputBuffer);
 
-        // Title line
-        pBuffer.append(wrapWithB(applyInlineBold(escapeHtmlText(line.substring(2)))));
+        // Keep anchor hashes compatible with published links by hashing the pre-&-escaping title text
+        String title = line.substring(2);
+        String legacyAnchorSource = applyInlineBold(escapeAngleBrackets(title));
+        String formattedTitle = applyInlineBold(escapeHtmlText(title));
+        pBuffer.append(wrapWithB(formattedTitle, legacyAnchorSource));
     }
 
     private void dumpBufferIntoOutputFile(StringBuilder pBuffer, StringBuilder outputBuffer) {
@@ -179,6 +182,12 @@ public class GithubPagesContentGenerator {
         return String.format("<h2>%s</h2><hr/>\n", substring);
     }
 
+    private String escapeAngleBrackets(String str) {
+        return str
+                .replace("<", "&lt;")
+                .replace(">", "&gt;");
+    }
+
     private String escapeHtmlText(String str) {
         return str
                 .replace("&", "&amp;")
@@ -214,11 +223,11 @@ public class GithubPagesContentGenerator {
 
     private int linkCounter = 0;
 
-    private String wrapWithB(String line) {
+    private String wrapWithB(String formattedLine, String anchorSource) {
         linkCounter++;
-        int linkId = determineLinkId(line);
+        int linkId = determineLinkId(anchorSource);
         return String.format("<a href=\"#q%d\" id=\"q%d\" class=\"a-title\">%s</a><br/>\n",
-                linkId, linkId, capitalize(line));
+                linkId, linkId, capitalize(formattedLine));
     }
 
     private int determineLinkId(String line) {

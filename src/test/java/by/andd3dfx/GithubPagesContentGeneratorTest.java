@@ -79,6 +79,29 @@ public class GithubPagesContentGeneratorTest {
     }
 
     @Test
+    public void generate_keepsLegacyAnchorIdsWhenEscapingAmpersands(@TempDir Path tempDir) throws IOException {
+        Path input = tempDir.resolve("anchors.txt");
+        Files.writeString(input, String.join("\n",
+                "* Отличия одиночных и сдвоенных операндов (например, & и &&)",
+                "текст",
+                "",
+                "* Поверхностное и глубокое копирование (shallow & deep copy)",
+                "текст",
+                "",
+                "* Low & high cardinality in DB",
+                "текст"));
+
+        String html = generator.generate(input.toString(), TEST_RESOURCES_PATH + "template.html");
+
+        assertThat(html).contains(
+                "href=\"#q-133808543\" id=\"q-133808543\"",
+                ">Отличия одиночных и сдвоенных операндов (например, &amp; и &amp;&amp;)</a>",
+                "href=\"#q-43537707\" id=\"q-43537707\"",
+                "href=\"#q785978863\" id=\"q785978863\"",
+                ">Low &amp; high cardinality in DB</a>");
+    }
+
+    @Test
     public void applyInlineBold_wrapsPairsOfAsterisks() {
         assertThat(generator.applyInlineBold("a **b** c")).isEqualTo("a <strong>b</strong> c");
         assertThat(generator.applyInlineBold("**x** only")).isEqualTo("<strong>x</strong> only");
