@@ -46,6 +46,36 @@ public class GithubPagesContentGeneratorTest {
     }
 
     @Test
+    public void generate_escapesHtmlInTextAndAttributes(@TempDir Path tempDir) throws IOException {
+        Path input = tempDir.resolve("input.txt");
+        Files.writeString(input, String.join("\n",
+                "! Заголовок \"книги\" & <том>",
+                "** Раздел <один> & два",
+                "*** Подраздел <два>",
+                "* Автор & <источник>",
+                "[тег \"один\" & <метка>]",
+                "текст <script>alert('x')</script> & **жирный <тег>**",
+                "",
+                "https://example.org/search?q=one&two=2",
+                "",
+                "IMG folder/a&b\"c.png"));
+
+        String html = generator.generate(input.toString(), TEST_RESOURCES_PATH + "template.html");
+
+        assertThat(html).contains(
+                "<title>Заголовок &quot;книги&quot; &amp; &lt;том&gt;</title>",
+                "<h1>Раздел &lt;один&gt; &amp; два</h1>",
+                "<h2>Подраздел &lt;два&gt;</h2>",
+                "<a href=\"#q",
+                ">Автор &amp; &lt;источник&gt;</a>",
+                "tags=\"тег &quot;один&quot; &amp; &lt;метка&gt;\"",
+                "Текст &lt;script&gt;alert('x')&lt;/script&gt; &amp; <strong>жирный &lt;тег&gt;</strong><br/>",
+                "<a href=\"https://example.org/search?q=one&amp;two=2\">https://example.org/search?q=one&amp;two=2</a>",
+                "<img src=\"folder/a&amp;b&quot;c.png\">");
+        assertThat(html).doesNotContain("<script>alert", "<h1>Раздел <один>");
+    }
+
+    @Test
     public void applyInlineBold_wrapsPairsOfAsterisks() {
         assertThat(generator.applyInlineBold("a **b** c")).isEqualTo("a <strong>b</strong> c");
         assertThat(generator.applyInlineBold("**x** only")).isEqualTo("<strong>x</strong> only");

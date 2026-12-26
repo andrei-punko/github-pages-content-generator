@@ -1,7 +1,5 @@
 package by.andd3dfx;
 
-import lombok.SneakyThrows;
-
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.FileReader;
@@ -92,9 +90,9 @@ public class GithubPagesContentGenerator {
             dumpBufferIntoOutputFile(pBuffer, outputBuffer);
             System.out.printf("Links generated: %d%n", linkCounter);
 
-            String templateContent = Files.readString(Path.of(templateFileName));
+            String templateContent = Files.readString(Path.of(templateFileName), UTF_8);
             return templateContent
-                    .replace(TITLE_PLACEHOLDER, title)
+                    .replace(TITLE_PLACEHOLDER, escapeHtmlAttribute(title))
                     .replace(PLACEHOLDER_STRING, outputBuffer.toString());
         }
     }
@@ -104,22 +102,21 @@ public class GithubPagesContentGenerator {
     }
 
     private void processH1Block(String line, StringBuilder pBuffer, StringBuilder outputBuffer) {
-        outputBuffer.append(wrapWitH1(line.substring(3)));
+        outputBuffer.append(wrapWitH1(escapeHtmlText(line.substring(3))));
     }
 
     private void processH2Block(String line, StringBuilder pBuffer, StringBuilder outputBuffer) {
-        outputBuffer.append(wrapWitH2(line.substring(4)));
+        outputBuffer.append(wrapWitH2(escapeHtmlText(line.substring(4))));
     }
 
     private void processUsualLine(String line, StringBuilder pBuffer) {
-        // Remove starting/ending spaces
-        // line = line.trim();
+        if (line.startsWith("http://") || line.startsWith("https://")) {
+            pBuffer.append(formatLink(line)).append("<br/>\n");
+            return;
+        }
 
         // Usual line: escape, optional **bold**, then capitalize
-        line = line
-                .replaceAll("<", "&lt;")
-                .replaceAll(">", "&gt;");
-        line = applyInlineBold(line);
+        line = applyInlineBold(escapeHtmlText(line));
         pBuffer.append(capitalize(line)).append("<br/>\n");
     }
 
@@ -127,7 +124,7 @@ public class GithubPagesContentGenerator {
         dumpBufferIntoOutputFile(pBuffer, outputBuffer);
 
         // Title line
-        pBuffer.append(wrapWithB(applyInlineBold(escapeAngleBrackets(line.substring(2)))));
+        pBuffer.append(wrapWithB(applyInlineBold(escapeHtmlText(line.substring(2)))));
     }
 
     private void dumpBufferIntoOutputFile(StringBuilder pBuffer, StringBuilder outputBuffer) {
@@ -167,7 +164,7 @@ public class GithubPagesContentGenerator {
     }
 
     private String wrapWithImg(String substring) {
-        return String.format("<img src=\"%s\"><br/>\n", substring);
+        return String.format("<img src=\"%s\"><br/>\n", escapeHtmlAttribute(substring));
     }
 
     private String wrapWitH1(String substring) {
@@ -178,10 +175,17 @@ public class GithubPagesContentGenerator {
         return String.format("<h2>%s</h2><hr/>\n", substring);
     }
 
-    private String escapeAngleBrackets(String str) {
+    private String escapeHtmlText(String str) {
         return str
-                .replaceAll("<", "&lt;")
-                .replaceAll(">", "&gt;");
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;");
+    }
+
+    private String escapeHtmlAttribute(String str) {
+        return escapeHtmlText(str)
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 
     /**
@@ -201,7 +205,7 @@ public class GithubPagesContentGenerator {
     }
 
     private String wrapWithCode(String str) {
-        return String.format("<code>%s</code>\n", escapeAngleBrackets(str));
+        return String.format("<code>%s</code>\n", escapeHtmlText(str));
     }
 
     private int linkCounter = 0;
@@ -224,16 +228,18 @@ public class GithubPagesContentGenerator {
     }
 
     private String wrapWithP(String str) {
-        return String.format("<p style=\"text-align:justify\" tags=\""+currentTags+"\">\n%s</p>\n", str);
+        return String.format("<p style=\"text-align:justify\" tags=\"%s\">\n%s</p>\n",
+                escapeHtmlAttribute(currentTags), str);
     }
 
-    @SneakyThrows
+    private String formatLink(String line) {
+        var decodedStr = URLDecoder.decode(line, UTF_8);
+        var decodedNEscapedStr = decodedStr.replace("+", "%2B");
+        return String.format("<a href=\"%s\">%s</a>",
+                escapeHtmlAttribute(decodedNEscapedStr), escapeHtmlText(decodedStr));
+    }
+
     private String capitalize(String str) {
-        if (str.startsWith("http://") || str.startsWith("https://")) {
-            var decodedStr = URLDecoder.decode(str, UTF_8);
-            var decodedNEscapedStr = decodedStr.replace("+", "%2B");
-            return String.format("<a href=\"%s\">%s</a>", decodedNEscapedStr, decodedStr);
-        }
         // After applyInlineBold the line may start with "<strong>…"; do not strip the first character
         if (str.startsWith("<")) {
             return str;
